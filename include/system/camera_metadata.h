@@ -13,34 +13,23 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef SYSTEM_MEDIA_INCLUDE_ANDROID_CAMERA_METADATA_H
 #define SYSTEM_MEDIA_INCLUDE_ANDROID_CAMERA_METADATA_H
-
 #include <string.h>
 #include <stdint.h>
-
-#ifdef HAVE_ANDROID_UTILS
 #include <cutils/compiler.h>
-#else
-#define ANDROID_API
-#endif
-
 #ifdef __cplusplus
 extern "C" {
 #endif
-
 /**
  * Tag hierarchy and enum definitions for camera_metadata_entry
  * =============================================================================
  */
-
 /**
  * Main enum definitions are in a separate file to make it easy to
  * maintain
  */
 #include "camera_metadata_tags.h"
-
 /**
  * Enum range for each top-level category
  */
@@ -48,7 +37,6 @@ ANDROID_API
 extern unsigned int camera_metadata_section_bounds[ANDROID_SECTION_COUNT][2];
 ANDROID_API
 extern const char *camera_metadata_section_names[ANDROID_SECTION_COUNT];
-
 /**
  * Type definitions for camera_metadata_entry
  * =============================================================================
@@ -69,12 +57,10 @@ enum {
     // Number of type fields
     NUM_TYPES
 };
-
 typedef struct camera_metadata_rational {
     int32_t numerator;
     int32_t denominator;
 } camera_metadata_rational_t;
-
 /**
  * A reference to a metadata entry in a buffer.
  *
@@ -96,7 +82,6 @@ typedef struct camera_metadata_entry {
         camera_metadata_rational_t *r;
     } data;
 } camera_metadata_entry_t;
-
 /**
  * A read-only reference to a metadata entry in a buffer. Identical to
  * camera_metadata_entry in layout
@@ -115,24 +100,20 @@ typedef struct camera_metadata_ro_entry {
         const camera_metadata_rational_t *r;
     } data;
 } camera_metadata_ro_entry_t;
-
 /**
  * Size in bytes of each entry type
  */
 ANDROID_API
 extern const size_t camera_metadata_type_size[NUM_TYPES];
-
 /**
  * Human-readable name of each entry type
  */
 ANDROID_API
 extern const char* camera_metadata_type_names[NUM_TYPES];
-
 /**
  * Main definitions for the metadata entry and array structures
  * =============================================================================
  */
-
 /**
  * A packet of metadata. This is a list of metadata entries, each of which has
  * an integer tag to identify its meaning, 'type' and 'count' field, and the
@@ -153,7 +134,6 @@ extern const char* camera_metadata_type_names[NUM_TYPES];
  */
 struct camera_metadata;
 typedef struct camera_metadata camera_metadata_t;
-
 /**
  * Functions for manipulating camera metadata
  * =============================================================================
@@ -161,7 +141,6 @@ typedef struct camera_metadata camera_metadata_t;
  * NOTE: Unless otherwise specified, functions that return type "int"
  * return 0 on success, and non-0 value on error.
  */
-
 /**
  * Allocate a new camera_metadata structure, with some initial space for entries
  * and extra data. The entry_capacity is measured in entry counts, and
@@ -171,7 +150,6 @@ typedef struct camera_metadata camera_metadata_t;
 ANDROID_API
 camera_metadata_t *allocate_camera_metadata(size_t entry_capacity,
         size_t data_capacity);
-
 /**
  * Get the required alignment of a packet of camera metadata, which is the
  * maximal alignment of the embedded camera_metadata, camera_metadata_buffer_entry,
@@ -179,7 +157,6 @@ camera_metadata_t *allocate_camera_metadata(size_t entry_capacity,
  */
 ANDROID_API
 size_t get_camera_metadata_alignment();
-
 /**
  * Allocate a new camera_metadata structure of size src_size. Copy the data,
  * ignoring alignment, and then attempt validation. If validation
@@ -191,7 +168,6 @@ ANDROID_API
 camera_metadata_t *allocate_copy_camera_metadata_checked(
         const camera_metadata_t *src,
         size_t src_size);
-
 /**
  * Place a camera metadata structure into an existing buffer. Returns NULL if
  * the buffer is too small for the requested number of reserved entries and
@@ -206,14 +182,12 @@ ANDROID_API
 camera_metadata_t *place_camera_metadata(void *dst, size_t dst_size,
         size_t entry_capacity,
         size_t data_capacity);
-
 /**
  * Free a camera_metadata structure. Should only be used with structures
  * allocated with allocate_camera_metadata().
  */
 ANDROID_API
 void free_camera_metadata(camera_metadata_t *metadata);
-
 /**
  * Calculate the buffer size needed for a metadata structure of entry_count
  * metadata entries, needing a total of data_count bytes of extra data storage.
@@ -221,14 +195,12 @@ void free_camera_metadata(camera_metadata_t *metadata);
 ANDROID_API
 size_t calculate_camera_metadata_size(size_t entry_count,
         size_t data_count);
-
 /**
  * Get current size of entire metadata structure in bytes, including reserved
  * but unused space.
  */
 ANDROID_API
 size_t get_camera_metadata_size(const camera_metadata_t *metadata);
-
 /**
  * Get size of entire metadata buffer in bytes, not including reserved but
  * unused space. This is the amount of space needed by copy_camera_metadata for
@@ -236,7 +208,6 @@ size_t get_camera_metadata_size(const camera_metadata_t *metadata);
  */
 ANDROID_API
 size_t get_camera_metadata_compact_size(const camera_metadata_t *metadata);
-
 /**
  * Get the current number of entries in the metadata packet.
  *
@@ -245,26 +216,22 @@ size_t get_camera_metadata_compact_size(const camera_metadata_t *metadata);
  */
 ANDROID_API
 size_t get_camera_metadata_entry_count(const camera_metadata_t *metadata);
-
 /**
  * Get the maximum number of entries that could fit in the metadata packet.
  */
 ANDROID_API
 size_t get_camera_metadata_entry_capacity(const camera_metadata_t *metadata);
-
 /**
  * Get the current count of bytes used for value storage in the metadata packet.
  */
 ANDROID_API
 size_t get_camera_metadata_data_count(const camera_metadata_t *metadata);
-
 /**
  * Get the maximum count of bytes that could be used for value storage in the
  * metadata packet.
  */
 ANDROID_API
 size_t get_camera_metadata_data_capacity(const camera_metadata_t *metadata);
-
 /**
  * Copy a metadata structure to a memory buffer, compacting it along the
  * way. That is, in the copied structure, entry_count == entry_capacity, and
@@ -282,14 +249,11 @@ size_t get_camera_metadata_data_capacity(const camera_metadata_t *metadata);
 ANDROID_API
 camera_metadata_t *copy_camera_metadata(void *dst, size_t dst_size,
         const camera_metadata_t *src);
-
-
 // Non-zero return values for validate_camera_metadata_structure
 enum {
     CAMERA_METADATA_VALIDATION_ERROR = 1,
     CAMERA_METADATA_VALIDATION_SHIFTED = 2,
 };
-
 /**
  * Validate that a metadata is structurally correct. That is, its internal
  * state is such that we won't get buffer overflows or run into other
@@ -310,7 +274,6 @@ enum {
 ANDROID_API
 int validate_camera_metadata_structure(const camera_metadata_t *metadata,
                                        const size_t *expected_size);
-
 /**
  * Append camera metadata in src to an existing metadata structure in dst.  This
  * does not resize the destination structure, so if it is too small, a non-zero
@@ -319,7 +282,6 @@ int validate_camera_metadata_structure(const camera_metadata_t *metadata,
  */
 ANDROID_API
 int append_camera_metadata(camera_metadata_t *dst, const camera_metadata_t *src);
-
 /**
  * Clone an existing metadata buffer, compacting along the way. This is
  * equivalent to allocating a new buffer of the minimum needed size, then
@@ -328,7 +290,6 @@ int append_camera_metadata(camera_metadata_t *dst, const camera_metadata_t *src)
  */
 ANDROID_API
 camera_metadata_t *clone_camera_metadata(const camera_metadata_t *src);
-
 /**
  * Calculate the number of bytes of extra data a given metadata entry will take
  * up. That is, if entry of 'type' with a payload of 'data_count' values is
@@ -338,7 +299,6 @@ camera_metadata_t *clone_camera_metadata(const camera_metadata_t *src);
 ANDROID_API
 size_t calculate_camera_metadata_entry_data_size(uint8_t type,
         size_t data_count);
-
 /**
  * Add a metadata entry to a metadata structure. Returns 0 if the addition
  * succeeded. Returns a non-zero value if there is insufficient reserved space
@@ -356,7 +316,6 @@ int add_camera_metadata_entry(camera_metadata_t *dst,
         uint32_t tag,
         const void *data,
         size_t data_count);
-
 /**
  * Sort the metadata buffer for fast searching. If already marked as sorted,
  * does nothing. Adding or appending entries to the buffer will place the buffer
@@ -366,7 +325,6 @@ int add_camera_metadata_entry(camera_metadata_t *dst,
  */
 ANDROID_API
 int sort_camera_metadata(camera_metadata_t *dst);
-
 /**
  * Get metadata entry at position index in the metadata buffer.
  * Index must be less than entry count, which is returned by
@@ -382,7 +340,6 @@ ANDROID_API
 int get_camera_metadata_entry(camera_metadata_t *src,
         size_t index,
         camera_metadata_entry_t *entry);
-
 /**
  * Get metadata entry at position index, but disallow editing the data.
  */
@@ -390,7 +347,6 @@ ANDROID_API
 int get_camera_metadata_ro_entry(const camera_metadata_t *src,
         size_t index,
         camera_metadata_ro_entry_t *entry);
-
 /**
  * Find an entry with given tag value. If not found, returns -ENOENT. Otherwise,
  * returns entry contents like get_camera_metadata_entry.
@@ -403,7 +359,6 @@ ANDROID_API
 int find_camera_metadata_entry(camera_metadata_t *src,
         uint32_t tag,
         camera_metadata_entry_t *entry);
-
 /**
  * Find an entry with given tag value, but disallow editing the data
  */
@@ -411,7 +366,6 @@ ANDROID_API
 int find_camera_metadata_ro_entry(const camera_metadata_t *src,
         uint32_t tag,
         camera_metadata_ro_entry_t *entry);
-
 /**
  * Delete an entry at given index. This is an expensive operation, since it
  * requires repacking entries and possibly entry data. This also invalidates any
@@ -421,7 +375,6 @@ int find_camera_metadata_ro_entry(const camera_metadata_t *src,
 ANDROID_API
 int delete_camera_metadata_entry(camera_metadata_t *dst,
         size_t index);
-
 /**
  * Updates a metadata entry with new data. If the data size is changing, may
  * need to adjust the data array, making this an O(N) operation. If the data
@@ -437,7 +390,6 @@ int update_camera_metadata_entry(camera_metadata_t *dst,
         const void *data,
         size_t data_count,
         camera_metadata_entry_t *updated_entry);
-
 /**
  * Retrieve human-readable name of section the tag is in. Returns NULL if
  * no such tag is defined. Returns NULL for tags in the vendor section, unless
@@ -445,7 +397,6 @@ int update_camera_metadata_entry(camera_metadata_t *dst,
  */
 ANDROID_API
 const char *get_camera_metadata_section_name(uint32_t tag);
-
 /**
  * Retrieve human-readable name of tag (not including section). Returns NULL if
  * no such tag is defined. Returns NULL for tags in the vendor section, unless
@@ -453,7 +404,6 @@ const char *get_camera_metadata_section_name(uint32_t tag);
  */
 ANDROID_API
 const char *get_camera_metadata_tag_name(uint32_t tag);
-
 /**
  * Retrieve the type of a tag. Returns -1 if no such tag is defined. Returns -1
  * for tags in the vendor section, unless set_vendor_tag_query_ops() has been
@@ -461,7 +411,6 @@ const char *get_camera_metadata_tag_name(uint32_t tag);
  */
 ANDROID_API
 int get_camera_metadata_tag_type(uint32_t tag);
-
 /**
  * Retrieve human-readable name of section the tag is in. Returns NULL if
  * no such tag is defined.
@@ -469,7 +418,6 @@ int get_camera_metadata_tag_type(uint32_t tag);
 ANDROID_API
 const char *get_local_camera_metadata_section_name(uint32_t tag,
         const camera_metadata_t *meta);
-
 /**
  * Retrieve human-readable name of tag (not including section). Returns NULL if
  * no such tag is defined.
@@ -477,20 +425,17 @@ const char *get_local_camera_metadata_section_name(uint32_t tag,
 ANDROID_API
 const char *get_local_camera_metadata_tag_name(uint32_t tag,
         const camera_metadata_t *meta);
-
 /**
  * Retrieve the type of a tag. Returns -1 if no such tag is defined.
  */
 ANDROID_API
 int get_local_camera_metadata_tag_type(uint32_t tag,
         const camera_metadata_t *meta);
-
 /**
  * Retrieve all tags that need permission.
  */
 ANDROID_API
 const int32_t *get_camera_metadata_permission_needed(uint32_t *tag_count);
-
 /**
  * Set up vendor-specific tag query methods. These are needed to properly add
  * entries with vendor-specified tags and to use the
@@ -544,7 +489,6 @@ struct vendor_tag_query_ops {
         const vendor_tag_query_ops_t *v,
         uint32_t *tag_array);
 };
-
 /**
  * **DEPRECATED** - This should only be used by the camera framework. Camera
  *      metadata will transition to using vendor_tag_ops defined in
@@ -552,7 +496,6 @@ struct vendor_tag_query_ops {
  */
 ANDROID_API
 int set_camera_metadata_vendor_tag_ops(const vendor_tag_query_ops_t *query_ops);
-
 /**
  * Print fields in the metadata to the log.
  * verbosity = 0: Only tag entry information
@@ -563,7 +506,6 @@ ANDROID_API
 void dump_camera_metadata(const camera_metadata_t *metadata,
         int fd,
         int verbosity);
-
 /**
  * Print fields in the metadata to the log; adds indentation parameter, which
  * specifies the number of spaces to insert before each line of the dump
@@ -573,7 +515,6 @@ void dump_indented_camera_metadata(const camera_metadata_t *metadata,
         int fd,
         int verbosity,
         int indentation);
-
 /**
  * Prints the specified tag value as a string. Only works for enum tags.
  * Returns 0 on success, -1 on failure.
@@ -583,7 +524,6 @@ int camera_metadata_enum_snprint(uint32_t tag,
                                  uint32_t value,
                                  char *dst,
                                  size_t size);
-
 /**
  * Retrieves back the binary value of a given tag enum entry name. Only works for enum tags.
  * Returns 0 on success, -1 on failure.
@@ -593,9 +533,7 @@ int camera_metadata_enum_value(uint32_t tag /*in*/,
                                const char* name /*in*/,
                                size_t size /*in*/,
                                uint32_t *value /*out*/);
-
 #ifdef __cplusplus
 }
 #endif
-
 #endif

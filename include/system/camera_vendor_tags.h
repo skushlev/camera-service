@@ -13,19 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef SYSTEM_MEDIA_INCLUDE_ANDROID_CAMERA_VENDOR_TAGS_H
 #define SYSTEM_MEDIA_INCLUDE_ANDROID_CAMERA_VENDOR_TAGS_H
-
 #ifdef __cplusplus
 extern "C" {
 #endif
-
 #define CAMERA_METADATA_VENDOR_TAG_BOUNDARY 0x80000000u
 #define CAMERA_METADATA_INVALID_VENDOR_ID UINT64_MAX
-
 typedef uint64_t metadata_vendor_id_t;
-
 /**
  * Vendor tags:
  *
@@ -43,7 +38,6 @@ struct vendor_tag_ops {
      * returned by get_all_tags().  This must return -1 on error.
      */
     int (*get_tag_count)(const vendor_tag_ops_t *v);
-
     /**
      * Fill an array with all of the supported vendor tags on this platform.
      * get_tag_count() must return the number of tags supported, and
@@ -51,7 +45,6 @@ struct vendor_tag_ops {
      * returned by get_tag_count().
      */
     void (*get_all_tags)(const vendor_tag_ops_t *v, uint32_t *tag_array);
-
     /**
      * Get the vendor section name for a vendor-specified entry tag. This will
      * only be called for vendor-defined tags.
@@ -70,7 +63,6 @@ struct vendor_tag_ops {
      * lifetime of the module, and is owned by the module.
      */
     const char *(*get_section_name)(const vendor_tag_ops_t *v, uint32_t tag);
-
     /**
      * Get the tag name for a vendor-specified entry tag. This is only called
      * for vendor-defined tags, and must return NULL if it is not a
@@ -80,7 +72,6 @@ struct vendor_tag_ops {
      * lifetime of the module, and is owned by the module.
      */
     const char *(*get_tag_name)(const vendor_tag_ops_t *v, uint32_t tag);
-
     /**
      * Get tag type for a vendor-specified entry tag. The type returned must be
      * a valid type defined in camera_metadata.h.  This method is only called
@@ -88,11 +79,9 @@ struct vendor_tag_ops {
      * -1 if the tag is outside the bounds of the vendor-defined sections.
      */
     int (*get_tag_type)(const vendor_tag_ops_t *v, uint32_t tag);
-
     /* Reserved for future use.  These must be initialized to NULL. */
     void* reserved[8];
 };
-
 struct vendor_tag_cache_ops {
     /**
      * Get the number of vendor tags supported on this platform. Used to
@@ -100,7 +89,6 @@ struct vendor_tag_cache_ops {
      * returned by get_all_tags().  This must return -1 on error.
      */
     int (*get_tag_count)(metadata_vendor_id_t id);
-
     /**
      * Fill an array with all of the supported vendor tags on this platform.
      * get_tag_count() must return the number of tags supported, and
@@ -108,7 +96,6 @@ struct vendor_tag_cache_ops {
      * returned by get_tag_count().
      */
     void (*get_all_tags)(uint32_t *tag_array, metadata_vendor_id_t id);
-
     /**
      * Get the vendor section name for a vendor-specified entry tag. This will
      * only be called for vendor-defined tags.
@@ -127,7 +114,6 @@ struct vendor_tag_cache_ops {
      * lifetime of the module, and is owned by the module.
      */
     const char *(*get_section_name)(uint32_t tag, metadata_vendor_id_t id);
-
     /**
      * Get the tag name for a vendor-specified entry tag. This is only called
      * for vendor-defined tags, and must return NULL if it is not a
@@ -137,7 +123,6 @@ struct vendor_tag_cache_ops {
      * lifetime of the module, and is owned by the module.
      */
     const char *(*get_tag_name)(uint32_t tag, metadata_vendor_id_t id);
-
     /**
      * Get tag type for a vendor-specified entry tag. The type returned must be
      * a valid type defined in camera_metadata.h.  This method is only called
@@ -145,14 +130,10 @@ struct vendor_tag_cache_ops {
      * -1 if the tag is outside the bounds of the vendor-defined sections.
      */
     int (*get_tag_type)(uint32_t tag, metadata_vendor_id_t id);
-
     /* Reserved for future use.  These must be initialized to NULL. */
     void* reserved[8];
 };
-
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
-
 #endif /* SYSTEM_MEDIA_INCLUDE_ANDROID_CAMERA_VENDOR_TAGS_H */
-
