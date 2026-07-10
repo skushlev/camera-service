@@ -355,7 +355,7 @@ qcom-camera-server (1.8.0) noble; urgency=medium
   [ Stilyan Uzunov ]
   * le-camera-server: Add new config for qimsdk compilation
   * le-camera-server: Load lib propertyvault dynamically
-  * le-camera-server: Load libcamera_metadata dynamically
+  * le-camera-server: Load libcamx_metadata dynamically
   * le-camera-server: Load gbm dependency dynamically
 
   [ QCTECMDR Service ]

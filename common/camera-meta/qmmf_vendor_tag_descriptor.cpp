@@ -48,7 +48,7 @@ int set_camera_metadata_vendor_ops(const vendor_tag_ops_t *query_ops);
 using set_camera_metadata_vendor_ops_fnp = decltype(set_camera_metadata_vendor_ops);
 
 set_camera_metadata_vendor_ops_fnp*
-    libcamera_metadata_set_camera_metadata_vendor_ops = NULL;
+    libcamx_metadata_set_camera_metadata_vendor_ops = NULL;
 
 namespace qmmf {
 
@@ -61,7 +61,7 @@ static const char* vendor_tag_descriptor_get_tag_name(const vendor_tag_ops_t* v,
 static int vendor_tag_descriptor_get_tag_type(const vendor_tag_ops_t* v, uint32_t tag);
 } /* extern "C" */
 
-void* VendorTagDescriptor::libcamera_metadata_handle = NULL;
+void* VendorTagDescriptor::libcamx_metadata_handle = NULL;
 const char** VendorTagDescriptor::camera_metadata_type_names = NULL;
 
 static std::mutex sLock;
@@ -71,27 +71,27 @@ void VendorTagDescriptor_libCameraMetadataOpen() __attribute__ ((constructor (10
 void VendorTagDescriptor_libCameraMetadataClose() __attribute__ ((destructor (101)));
 
 void VendorTagDescriptor_libCameraMetadataOpen() {
-  if (NULL == VendorTagDescriptor::libcamera_metadata_handle) {
+  if (NULL == VendorTagDescriptor::libcamx_metadata_handle) {
     std::string lib_name =
         Target::GetLibName(std::string(kCameraMetaDataLibName), "0");
 
-    VendorTagDescriptor::libcamera_metadata_handle =
+    VendorTagDescriptor::libcamx_metadata_handle =
         dlopen(lib_name.c_str(), RTLD_LAZY);
     char* err = dlerror();
 
-    if ((NULL != VendorTagDescriptor::libcamera_metadata_handle) &&
+    if ((NULL != VendorTagDescriptor::libcamx_metadata_handle) &&
         (NULL == err)) {
-      libcamera_metadata_set_camera_metadata_vendor_ops =
+      libcamx_metadata_set_camera_metadata_vendor_ops =
           reinterpret_cast<set_camera_metadata_vendor_ops_fnp*>(
-              dlsym(VendorTagDescriptor::libcamera_metadata_handle,
+              dlsym(VendorTagDescriptor::libcamx_metadata_handle,
                     "set_camera_metadata_vendor_ops"));
       VendorTagDescriptor::camera_metadata_type_names =
           reinterpret_cast<const char**>(
-              dlsym(VendorTagDescriptor::libcamera_metadata_handle,
+              dlsym(VendorTagDescriptor::libcamx_metadata_handle,
                     "camera_metadata_type_names"));
       char* dlsym_err = dlerror();
       if (dlsym_err != NULL) {
-        assert(libcamera_metadata_set_camera_metadata_vendor_ops);
+        assert(libcamx_metadata_set_camera_metadata_vendor_ops);
         assert(VendorTagDescriptor::camera_metadata_type_names);
       }
     }
@@ -99,8 +99,8 @@ void VendorTagDescriptor_libCameraMetadataOpen() {
 }
 
 void VendorTagDescriptor_libCameraMetadataClose() {
-    if (VendorTagDescriptor::libcamera_metadata_handle != NULL) {
-      dlclose(VendorTagDescriptor::libcamera_metadata_handle);
+    if (VendorTagDescriptor::libcamx_metadata_handle != NULL) {
+      dlclose(VendorTagDescriptor::libcamx_metadata_handle);
     }
 }
 
@@ -485,7 +485,7 @@ int32_t VendorTagDescriptor::setAsGlobalVendorTagDescriptor(
         opsPtr->get_tag_name = vendor_tag_descriptor_get_tag_name;
         opsPtr->get_tag_type = vendor_tag_descriptor_get_tag_type;
     }
-    if((res = libcamera_metadata_set_camera_metadata_vendor_ops(opsPtr)) != 0) {
+    if((res = libcamx_metadata_set_camera_metadata_vendor_ops(opsPtr)) != 0) {
         QMMF_ERROR("%s: Could not set vendor tag descriptor, received error %s (%d)."
                 , __FUNCTION__, strerror(-res), res);
     }
@@ -494,7 +494,7 @@ int32_t VendorTagDescriptor::setAsGlobalVendorTagDescriptor(
 
 void VendorTagDescriptor::clearGlobalVendorTagDescriptor() {
     std::unique_lock<std::mutex> unl{sLock};
-    libcamera_metadata_set_camera_metadata_vendor_ops(NULL);
+    libcamx_metadata_set_camera_metadata_vendor_ops(NULL);
     sGlobalVendorTagDescriptor.reset();
 }
 

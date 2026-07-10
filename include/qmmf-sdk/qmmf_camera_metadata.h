@@ -295,7 +295,7 @@ class CameraMetadata {
     static status_t getTagFromName(const char *name,
             const VendorTagDescriptor* vTags, uint32_t *tag);
 
-    static void* libcamera_metadata_handle;
+    static void* libcamx_metadata_handle;
     static add_camera_metadata_entry_fnp* add_camera_metadata_entry;
     static allocate_camera_metadata_fnp* allocate_camera_metadata;
     static allocate_copy_camera_metadata_checked_fnp* allocate_copy_camera_metadata_checked;

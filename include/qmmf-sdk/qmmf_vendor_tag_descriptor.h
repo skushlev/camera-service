@@ -174,7 +174,7 @@ class VendorTagDescriptor {
          */
         static std::shared_ptr<VendorTagDescriptor> getGlobalVendorTagDescriptor();
 
-        static void* libcamera_metadata_handle;
+        static void* libcamx_metadata_handle;
         static const char** camera_metadata_type_names;
 
     protected:
