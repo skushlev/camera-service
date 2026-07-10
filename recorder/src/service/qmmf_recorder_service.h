@@ -319,15 +319,14 @@ class RecorderService : public IRecorderService {
   status_t SetCameraSessionParam(const uint32_t client_id,
                                  const uint32_t camera_id,
                                  const CameraMetadata &meta) override;
-#ifdef VHDR_MODES_ENABLE
+
   status_t SetVHDR(const uint32_t client_id,
                    const uint32_t camera_id,
                    const int32_t mode) override;
-#else
+
   status_t SetSHDR(const uint32_t client_id,
                    const uint32_t camera_id,
                    const bool enable) override;
-#endif // VHDR_MODES_ENABLE
 
   status_t GetDefaultCaptureParam(const uint32_t client_id,
                                   const uint32_t camera_id,
@@ -354,6 +353,9 @@ class RecorderService : public IRecorderService {
                               const CameraMetadata& meta) override;
 
   status_t DestroyOfflineProcess(const uint32_t client_id) override;
+
+  status_t GetFeatureCapabilities(const uint32_t client_id,
+                                  FeatureCapabilityMap& capabilities) override;
 
   void ClientDeathHandler(const uint32_t client_id);
 
@@ -384,6 +386,8 @@ class RecorderService : public IRecorderService {
   std::map<uint32_t, std::shared_ptr<DeathNotifier>> death_notifier_list_;
   // Map of client ids and their callback handlers.
   std::map<uint32_t, std::shared_ptr<RemoteCallBack>> remote_cb_list_;
+  // Set of active client IDs reserved at Connect time.
+  std::set<uint32_t> active_client_ids_;
   int socket_;
   std::string socket_path_;
   char* socket_recv_buf_;
@@ -392,6 +396,8 @@ class RecorderService : public IRecorderService {
   bool run_;
   // Map of client sockets and their client_ids .
   std::map<int, uint32_t> client_sockets_;
+  // Vector of offline camera buffers fds
+  std::vector<int32_t> fds_;
 #endif // HAVE_BINDER
 
   std::mutex                   lock_;

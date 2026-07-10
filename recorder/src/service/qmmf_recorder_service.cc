@@ -934,16 +934,18 @@ status_t RecorderService::SetupSocket() {
   return 0;
 }
 
-status_t RecorderService::ReadRequest (int socket, void *buffer, size_t size) {
+status_t RecorderService::ReadRequest(int socket, void *buffer, size_t size) {
+  struct msghdr msg = {0};
+  struct iovec io;
+  char cmsgbuf[CMSG_SPACE(1024)] = {0};
+  io.iov_base = buffer;
+  io.iov_len = size;
+  msg.msg_iov = &io;
+  msg.msg_iovlen = 1;
+  msg.msg_control = cmsgbuf;
+  msg.msg_controllen = sizeof(cmsgbuf);
 
-  ssize_t bytes_read = recv(socket, buffer, size, 0);
-
-  if (bytes_read > 0) {
-    QMMF_VERBOSE("%s: read %zd bytes from client socket: %d",
-        __func__, bytes_read, socket);
-    return static_cast<status_t>(bytes_read);
-  }
-
+  ssize_t bytes_read = recvmsg(socket, &msg, 0);
   if (bytes_read == -1) {
     QMMF_ERROR("%s: Receive failed: %s", __func__, strerror(errno));
     return -errno;
@@ -951,6 +953,24 @@ status_t RecorderService::ReadRequest (int socket, void *buffer, size_t size) {
     QMMF_ERROR("%s: connection closed: %d", __func__, socket);
     CheckClientDeath(client_sockets_[socket]);
     return 0;
+  }
+
+  // Extract file descriptors
+  for (struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg); cmsg != nullptr;
+       cmsg = CMSG_NXTHDR(&msg, cmsg)) {
+    if (cmsg->cmsg_level == SOL_SOCKET && cmsg->cmsg_type == SCM_RIGHTS) {
+      int32_t *fds = reinterpret_cast<int32_t *>(CMSG_DATA(cmsg));
+      int fd_count = (cmsg->cmsg_len - CMSG_LEN(0)) / sizeof(int32_t);
+      for (int i = 0; i < fd_count; ++i) {
+        fds_.push_back(fds[i]);
+      }
+    }
+  }
+
+  if (bytes_read > 0) {
+    QMMF_VERBOSE("%s: read %zd bytes from client socket: %d", __func__,
+                 bytes_read, socket);
+    return static_cast<status_t>(bytes_read);
   }
 
   return -EINVAL;
@@ -1434,7 +1454,149 @@ void RecorderService::ProcessRequest(int client_socket, RecorderClientReqMsg req
         add_vers(QMMF_CURRENT_INTERFACE_VER);
     break;
   }
+  case RECORDER_SERVICE_CMDS::RECORDER_GET_OFFLINE_CAMERA_PARAMS: {
+    const auto &msg = req_msg.get_offline_camera_params();
+    uint32_t client_id = msg.client_id();
 
+    OfflineCameraInputParams in_params{};
+
+    int n_cam = std::min<int>(2, msg.in_params().camera_id_size());
+    for (int i = 0; i < n_cam; ++i) {
+      in_params.camera_id[i] = msg.in_params().camera_id(i);
+    }
+    in_params.width = msg.in_params().width();
+    in_params.height = msg.in_params().height();
+
+    OfflineCameraOutputParams out_params{};
+
+    status_t st = GetOfflineParams(client_id, in_params, out_params);
+    resp_msg.set_command(
+        RECORDER_SERVICE_CMDS::RECORDER_GET_OFFLINE_CAMERA_PARAMS);
+    resp_msg.set_status(st);
+    if (st == 0) {
+      auto *out_msg = resp_msg.mutable_get_offline_camera_params_resp()
+                          ->mutable_out_params();
+      out_msg->set_size(out_params.size);
+    }
+    break;
+  }
+  case RECORDER_SERVICE_CMDS::RECORDER_CREATE_OFFLINE_CAMERA: {
+    const auto &msg = req_msg.create_offline_camera();
+    uint32_t client_id = msg.client_id();
+    const auto &p = msg.params();
+
+    OfflineCameraCreateParams params{};
+
+    int n_cam = std::min<int>(2, p.camera_id_size());
+    for (int i = 0; i < n_cam; ++i) {
+      params.camera_id[i] = p.camera_id(i);
+    }
+
+    params.in_buffer.width = p.in_buffer().width();
+    params.in_buffer.height = p.in_buffer().height();
+    params.in_buffer.format =
+        static_cast<qmmf::recorder::VideoFormat>(p.in_buffer().format());
+
+    params.out_buffer.width = p.out_buffer().width();
+    params.out_buffer.height = p.out_buffer().height();
+    params.out_buffer.format =
+        static_cast<qmmf::recorder::VideoFormat>(p.out_buffer().format());
+
+    params.process_mode = static_cast<uint32_t>(p.process_mode());
+
+    status_t st = CreateOfflineProcess(client_id, params);
+    resp_msg.set_command(RECORDER_SERVICE_CMDS::RECORDER_CREATE_OFFLINE_CAMERA);
+    resp_msg.set_status(st);
+    break;
+  }
+  case RECORDER_SERVICE_CMDS::RECORDER_PROCESS_OFFLINE_CAMERA: {
+    const auto &msg = req_msg.process_offline_camera();
+    uint32_t client_id = msg.client_id();
+    const auto &p = msg.process_params();
+
+    // Build BnBuffer wrappers for the input/output buffers.
+    BnBuffer in_buf0{};
+    BnBuffer in_buf1{};
+    BnBuffer out_buf{};
+
+    in_buf0.ion_fd = -1;
+    in_buf1.ion_fd = -1;
+    out_buf.ion_fd = -1;
+    in_buf0.buffer_id = -1;
+    in_buf1.buffer_id = -1;
+    out_buf.buffer_id = -1;
+
+    if (p.in_buf_fd_size() > 0) {
+      in_buf0.ion_fd = fds_[0];
+      in_buf0.buffer_id = p.in_buf_fd(0);
+    }
+
+    out_buf.ion_fd = fds_[1];
+    out_buf.buffer_id = p.out_buf_fd();
+
+    CameraMetadata meta;
+    const std::string &m = p.meta();
+    if (!m.empty()) {
+      uint8_t *raw_buf = new uint8_t[m.size()];
+      camera_metadata_t *meta_buf =
+          ::qmmf::CameraMetadata::copy_camera_metadata(
+              raw_buf, m.size(),
+              reinterpret_cast<const camera_metadata_t *>(m.data()));
+      if (meta_buf) {
+        meta.acquire(meta_buf);
+      } else {
+        delete[] raw_buf;
+      }
+    }
+
+    status_t st =
+        ProcOfflineProcess(client_id, in_buf0, in_buf1, out_buf, meta);
+    resp_msg.set_command(
+        RECORDER_SERVICE_CMDS::RECORDER_PROCESS_OFFLINE_CAMERA);
+    resp_msg.set_status(st);
+    break;
+  }
+
+  case RECORDER_SERVICE_CMDS::RECORDER_DESTROY_OFFLINE_CAMERA: {
+    const auto &msg = req_msg.destroy_offline_camera();
+    uint32_t client_id = msg.client_id();
+
+    status_t st = DestroyOfflineProcess(client_id);
+    resp_msg.set_command(
+        RECORDER_SERVICE_CMDS::RECORDER_DESTROY_OFFLINE_CAMERA);
+    resp_msg.set_status(st);
+    break;
+  }
+
+  case RECORDER_SERVICE_CMDS::RECORDER_GET_FEATURE_CAPABILITIES: {
+    QMMF_DEBUG("%s: RECORDER_GET_FEATURE_CAPABILITIES", __func__);
+
+    uint32_t client_id = req_msg.get_feature_caps().client_id();
+
+    FeatureCapabilityMap caps;
+    auto ret = GetFeatureCapabilities(client_id, caps);
+
+    resp_msg.set_command(
+        RECORDER_SERVICE_CMDS::RECORDER_GET_FEATURE_CAPABILITIES);
+    resp_msg.set_status(ret);
+
+    if (ret == 0) {
+      for (auto& [key, cap] : caps) {
+        auto* entry = resp_msg.mutable_get_feature_caps_resp()->add_entries();
+        entry->set_key(static_cast<int32_t>(key));
+        entry->set_type(static_cast<int32_t>(cap.type));
+        switch (cap.type) {
+          case TYPE_BOOL:  entry->set_bool_value(cap.bool_value);   break;
+          case TYPE_INT32: entry->set_int_value(cap.int_value);     break;
+          case TYPE_FLOAT: entry->set_float_value(cap.float_value); break;
+          default: break;
+        }
+      }
+      QMMF_INFO("%s: Serialized %zu feature capability entries",
+                __func__, caps.size());
+    }
+    break;
+  }
   default:
     QMMF_WARN ("%s: cmd: %u, Not sending.", __func__, req_msg.command());
     break;
@@ -1525,6 +1687,7 @@ void RecorderService::MainLoop() {
         // Deserialize the received data using protobuf
         ParseRequest(client_socket, socket_recv_buf_, bytes_read);
         memset(socket_recv_buf_, 0, bytes_read);
+        fds_.clear();
       }
       ++it;
     }
@@ -1599,6 +1762,8 @@ status_t RecorderService::Connect(const std::shared_ptr<IRecorderServiceCallback
     return ret;
   }
 
+  active_client_ids_.insert(*client_id);
+
   recorder_->RegisterClient(*client_id);
 
   NotifyClientDeath notify_death = [this, capture_client_id = *client_id] {
@@ -1609,6 +1774,7 @@ status_t RecorderService::Connect(const std::shared_ptr<IRecorderServiceCallback
       std::make_shared<DeathNotifier>(notify_death);
   if (!death_notifier.get()) {
     QMMF_ERROR("%s: Unable to allocate death notifier!", __func__);
+    active_client_ids_.erase(*client_id);
     return -ENODEV;
   }
 
@@ -1656,6 +1822,7 @@ status_t RecorderService::Disconnect(uint32_t client_id) {
 
   death_notifier_list_.erase(client_id);
   remote_cb_list_.erase(client_id);
+  active_client_ids_.erase(client_id);
 
   if (death_notifier_list_.empty() && remote_cb_list_.empty()) {
     if (recorder_) {
@@ -2019,7 +2186,6 @@ status_t RecorderService::SetCameraSessionParam(const uint32_t client_id,
   return 0;
 }
 
-#ifdef VHDR_MODES_ENABLE
 status_t RecorderService::SetVHDR(const uint32_t client_id,
                                      const uint32_t camera_id,
                                      const int32_t mode) {
@@ -2039,7 +2205,7 @@ status_t RecorderService::SetVHDR(const uint32_t client_id,
   QMMF_INFO("%s: Exit client_id(%d)", __func__, client_id);
   return 0;
 }
-#else
+
 status_t RecorderService::SetSHDR(const uint32_t client_id,
                                      const uint32_t camera_id,
                                      const bool enable) {
@@ -2059,7 +2225,6 @@ status_t RecorderService::SetSHDR(const uint32_t client_id,
   QMMF_INFO("%s: Exit client_id(%d)", __func__, client_id);
   return 0;
 }
-#endif // VHDR_MODES_ENABLE
 
 status_t RecorderService::GetDefaultCaptureParam(const uint32_t client_id,
                                                  const uint32_t camera_id,
@@ -2244,6 +2409,7 @@ status_t RecorderService::DisconnectInternal(const uint32_t client_id) {
 #endif
   death_notifier_list_.erase(client_id);
   remote_cb_list_.erase(client_id);
+  active_client_ids_.erase(client_id);
 
   if (death_notifier_list_.empty() && remote_cb_list_.empty()) {
     if (recorder_) {
@@ -2257,6 +2423,25 @@ status_t RecorderService::DisconnectInternal(const uint32_t client_id) {
   return 0;
 }
 
+#ifndef HAVE_BINDER
+status_t RecorderService::GetFeatureCapabilities(const uint32_t client_id,
+                                                 FeatureCapabilityMap& capabilities) {
+  QMMF_DEBUG("%s: Enter client_id(%u)", __func__, client_id);
+
+  if (!IsRecorderInitialized()) {
+    QMMF_ERROR("%s: Recorder not initialized!", __func__);
+    return -ENODEV;
+  }
+
+  auto ret = recorder_->GetFeatureCapabilities(client_id, capabilities);
+  if (ret != 0) {
+    QMMF_ERROR("%s: GetFeatureCapabilities failed!", __func__);
+  }
+  QMMF_DEBUG("%s: Exit client_id(%u)", __func__, client_id);
+  return ret;
+}
+#endif  // !HAVE_BINDER
+
 status_t RecorderService::GetVendorTagDescriptor(std::shared_ptr<VendorTagDescriptor> &desc) {
 
   desc = VendorTagDescriptor::getGlobalVendorTagDescriptor();
@@ -2266,7 +2451,11 @@ status_t RecorderService::GetVendorTagDescriptor(std::shared_ptr<VendorTagDescri
 status_t RecorderService::GetUniqueClientID(uint32_t *client_id) {
 
   for (uint32_t id = 1; id <= 0xFF; id++) {
+#ifdef HAVE_BINDER
     if (remote_cb_list_.count(id) == 0) {
+#else
+    if (active_client_ids_.count(id) == 0) {
+#endif
       *client_id = id;
       return 0;
     }
@@ -2476,8 +2665,22 @@ void RecorderServiceCallbackProxy::NotifySnapshotData(uint32_t camera_id, uint32
       __func__, camera_id, imgcount);
 }
 
-void RecorderServiceCallbackProxy::NotifyOfflineProcData(int32_t buf_fd, uint32_t out_size) {
+void RecorderServiceCallbackProxy::NotifyOfflineProcData(int32_t buf_fd,
+                                                         uint32_t out_size) {
+  QMMF_DEBUG("%s: Enter", __func__);
 
+  RecorderClientCallbacksAsync async_msg;
+  async_msg.set_cmd(
+      RECORDER_SERVICE_CB_CMDS::RECORDER_NOTIFY_OFFLINE_CAMERA_DATA);
+
+  NotifyOfflineCameraDataMsg *data = async_msg.mutable_offline_camera_data();
+
+  data->set_buf_fd(buf_fd);
+  data->set_encoded_size(out_size);
+
+  SendCallbackData(async_msg);
+
+  QMMF_DEBUG("%s: Exit", __func__);
 }
 
 void RecorderServiceCallbackProxy::NotifyVideoTrackData(uint32_t track_id,
